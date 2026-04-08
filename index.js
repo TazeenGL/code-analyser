@@ -1,12 +1,6 @@
-require("dotenv").config();
-const express = require("express");
-const multer = require("multer");
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-
-const app = express();
-app.use(express.json());
-
-const upload = multer({ storage: multer.memoryStorage() });
+import "dotenv/config";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { readFileSync } from "fs";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
@@ -19,46 +13,37 @@ return only valid JSON in exactly this format:
 }
 No extra text, no markdown, no code blocks. Just the JSON object.`;
 
-async function analyseText(code) {
-  const result = await model.generateContent([SYSTEM_PROMPT, code]);
-  return JSON.parse(result.response.text());
-}
+// Text analysis
+const textResult = await model.generateContent([SYSTEM_PROMPT, "const x = arr.filter(n => n > 0)"]);
+console.log("Text:", JSON.parse(textResult.response.text()));
 
-async function analyseImage(base64Data, mimeType) {
-  const imagePart = { inlineData: { data: base64Data, mimeType } };
-  const result = await model.generateContent([SYSTEM_PROMPT, imagePart]);
-  return JSON.parse(result.response.text());
-}
+// Image analysis — 2 steps
+const imageBuffer = readFileSync("Screenshot from 2026-04-08 09-30-13.png");
+const imagePart = { inlineData: { data: imageBuffer.toString("base64"), mimeType: "image/png" } };
 
-// Part a — text input
-app.post("/api/ai/explain", async (req, res) => {
-  const { code } = req.body;
-  if (!code) return res.status(400).json({ error: "code is required" });
-  const result = await analyseText(code);
-  res.json(result);
-});
+// Step 1: extract code text from image
+const extractResult = await model.generateContent(["Extract only the code from this image. Return plain code, no explanation.", imagePart]);
+const extractedCode = extractResult.response.text();
+console.log("Extracted code:\n", extractedCode);
 
-// Part b — image input
-app.post("/api/ai/explain-image", upload.single("image"), async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: "image is required" });
-  const base64 = req.file.buffer.toString("base64");
-  const result = await analyseImage(base64, req.file.mimetype);
-  res.json(result);
-});
+// Step 2: analyse the extracted code
+const imageResult = await model.generateContent([SYSTEM_PROMPT, extractedCode]);
+console.log("Image analysis:", JSON.parse(imageResult.response.text()));
 
-// Part c — combined route
-app.post("/api/ai/analyse", upload.single("image"), async (req, res) => {
-  if (req.file) {
-    const base64 = req.file.buffer.toString("base64");
-    const result = await analyseImage(base64, req.file.mimetype);
-    return res.json(result);
-  }
-  if (req.body.code) {
-    const result = await analyseText(req.body.code);
-    return res.json(result);
-  }
-  res.status(400).json({ error: "Provide either a code snippet or an image" });
-});
+// Bug fixer — 2 steps
+const buggyCode = `function sum(a, b) { return a - b; }`;
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+// Step 1: find bugs
+const bugResult = await model.generateContent([
+  "List all bugs and issues in this code. Be concise.",
+  buggyCode
+]);
+const bugs = bugResult.response.text();
+console.log("Bugs found:\n", bugs);
+
+// Step 2: fix the code
+const fixResult = await model.generateContent([
+  `Here is code:\n${buggyCode}\n\nKnown issues:\n${bugs}\n\nReturn only the fixed code.`
+]);
+console.log("Fixed code:\n", fixResult.response.text());
+

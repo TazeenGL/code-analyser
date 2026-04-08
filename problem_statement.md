@@ -1,15 +1,16 @@
-# Code Analyser API
+# Code Analyser
 
-Build a REST API using Node.js and Express that accepts a code snippet or an image of code and returns an AI-generated analysis using the Gemini API.
+A Node.js script that uses LLM chaining with the Gemini API to analyse code snippets and images.
 
-## Requirements
+## Features
 
-- `POST /api/ai/explain` — accepts a code string in the request body and returns an explanation and tags
-- `POST /api/ai/explain-image` — accepts an image upload and returns an explanation and tags
-- `POST /api/ai/analyse` — accepts either a code string or an image and routes to the appropriate handler
+- **Text analysis** — accepts a code string, returns an explanation and tags
+- **Image analysis** — extracts code from an image (Step 1), then analyses the extracted code (Step 2)
+- **Bug fixer** — identifies bugs in code (Step 1), then generates a fixed version (Step 2)
 
-## Response Format (all routes)
+## Response Formats
 
+**Text & Image analysis:**
 ```json
 {
   "explanation": "what the code does",
@@ -17,6 +18,11 @@ Build a REST API using Node.js and Express that accepts a code snippet or an ima
 }
 ```
 
+**Bug fixer:**
+```
+// fixed code returned as plain text
+```
+
 ## Tech
 
-Node.js, Express, Multer, Google Gemini API
+Node.js, Google Gemini API, dotenv
